@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>주차 요금 계산기</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a73e8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <style>
+        body { 
+            font-family: 'Pretendard', -apple-system, sans-serif; 
+            background-color: #f0f2f5; 
+            display: flex; 
+            justify-content: center; 
+            padding: env(safe-area-inset-top) 15px 20px 15px;
+            margin: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card { background: white; padding: 1.5rem; border-radius: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; margin-top: 20px; }
+        h2 { color: #1a73e8; text-align: center; margin-bottom: 0.5rem; font-size: 1.4rem; }
+        
+        .info-badge { text-align: center; font-size: 0.85rem; color: #555; background: #f8f9fa; padding: 12px; border-radius: 12px; margin-bottom: 20px; line-height: 1.6; border: 1px solid #eee; }
+        .info-badge b { color: #1a73e8; display: block; margin-bottom: 4px; }
+
+        .input-group { margin-bottom: 1.2rem; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #444; font-size: 0.9rem; }
+        
+        .time-input-container { display: flex; align-items: center; gap: 8px; justify-content: center; }
+        .num-input { width: 75px; padding: 15px 5px; border: 2px solid #eee; border-radius: 12px; font-size: 1.5rem; text-align: center; outline: none; appearance: none; transition: 0.2s; }
+        .num-input:focus { border-color: #1a73e8; background-color: #f8fbff; }
+
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .time-separator { font-weight: bold; font-size: 1rem; color: #888; }
+        
+        select, .exit-display { width: 100%; padding: 14px; border: 2px solid #eee; border-radius: 12px; box-sizing: border-box; font-size: 1rem; outline: none; background-color: #fff; appearance: none; }
+        .exit-display { background-color: #f9f9f9; color: #1a73e8; font-weight: bold; text-align: center; font-size: 1.2rem; border-style: dashed; cursor: default; }
+        
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        button { flex: 1; padding: 16px; border: none; border-radius: 15px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s; -webkit-appearance: none; }
+        .btn-calc { background-color: #1a73e8; color: white; box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3); }
+        .btn-refresh { background-color: #f1f3f4; color: #5f6368; flex: 0.4; font-size: 0.85rem; }
+        button:active { transform: scale(0.96); opacity: 0.9; }
+        
+        #result { margin-top: 1.5rem; padding: 1.5rem; border-radius: 20px; background-color: #fff; border: 2px solid #1a73e8; display: none; text-align: center; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .price { font-size: 2.4rem; font-weight: 800; color: #d93025; margin: 10px 0; }
+        .bank-info { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc; }
+        .bank-label { display: inline-block; background-color: #ffeb3b; color: #333; font-weight: bold; padding: 4px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 0.85rem; }
+        
+        .bank-select-btns { display: flex; gap: 8px; margin-bottom: 15px; }
+        .bank-select-btns button { padding: 10px; font-size: 0.85rem; border-radius: 10px; flex: 1; }
+        
+        .account-details { font-size: 1.1rem; font-weight: bold; color: #333; line-height: 1.6; }
+        .account-num { color:#f9e000; background-color:#3c1e1e; padding: 4px 12px; border-radius: 8px; font-size: 1.3rem; display: inline-block; margin-top: 5px; letter-spacing: 0.5px; }
+    </style>
+</head>
+<body onload="setCurrentTime()">
+
+<div class="card">
+    <h2>+ 주차 요금 계산기 +</h2>
+    <div class="info-badge">
+        <b>[요금 안내]</b>
+        기본 요금 5,000원 (무료항목 제외)<br>
+        무료 시간 초과 시 10분당 1,000원 추가
+    </div>
+    
+    <div class="input-group">
+        <label>방문 항목 선택</label>
+        <select id="baseTimeOption">
+            <option value="60" data-fee="5000">혼담한복 (1시간 / 5,000원)</option>
+            <option value="90" data-fee="5000">라운지 (1시간 30분 / 5,000원)</option>
+            <option value="90" data-fee="0">웨딩 (1시간 30분 / 무료)</option>
+            <option value="120" data-fee="0">스파 (2시간 / 무료)</option>
+        </select>
+    </div>
+
+    <div class="input-group">
+        <label>입차 시간 입력</label>
+        <div class="time-input-container">
+            <input type="number" id="entryH" class="num-input" placeholder="00" min="0" max="23" inputmode="numeric" oninput="if(this.value.length >= 2) document.getElementById('entryM').focus();">
+            <span class="time-separator">시</span>
+            <input type="number" id="entryM" class="num-input" placeholder="00" min="0" max="59" inputmode="numeric">
+            <span class="time-separator">분</span>
+        </div>
+    </div>
+    
+    <div class="input-group">
+        <label>출차 시간 (현재 시간)</label>
+        <input type="text" id="exitDisplay" class="exit-display" readonly>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-refresh" onclick="setCurrentTime()">갱신</button>
+        <button class="btn-calc" onclick="calculateFee()">요금 계산하기</button>
+    </div>
+
+    <div id="result">
+        <div id="timeText" style="color:#666; font-size: 0.95rem; font-weight: 500;"></div>
+        <div class="price" id="feeText">0원</div>
+        
+        <div class="bank-info">
+            <span class="bank-label">입금 계좌 선택</span>
+            <div class="bank-select-btns">
+                <button id="btnBank1" onclick="switchBank(1)" style="background: #1a73e8; color: white;">기업은행</button>
+                <button id="btnBank2" onclick="switchBank(2)" style="background: #eee; color: #333;">카카오뱅크</button>
+            </div>
+
+            <div id="bank1" class="account-details">
+                기업은행<br>
+                <span class="account-num">010-8976-2109</span><br>
+                예금주: 신동래
+            </div>
+
+            <div id="bank2" class="account-details" style="display: none;">
+                카카오뱅크<br>
+                <span class="account-num" style="background-color: #fee500; color: #3c1e1e;">3333-01-3589558</span><br>
+                예금주: 박인수
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 갱신 기능: 현재 시간 새로고침 + 입력값(입차시간) 초기화 + 결과창 닫기
+    function setCurrentTime() {
+        const now = new Date();
+        const displayH = String(now.getHours()).padStart(2, '0');
+        const displayM = String(now.getMinutes()).padStart(2, '0');
+        
+        // 출차 시간 표시 업데이트
+        document.getElementById('exitDisplay').value = `${displayH}:${displayM}`;
+        
+        // 입차 시간 입력 칸 초기화
+        document.getElementById('entryH').value = "";
+        document.getElementById('entryM').value = "";
+        
+        // 결과창 숨기기
+        document.getElementById('result').style.display = 'none';
+    }
+
+    function switchBank(bankNum) {
+        const b1 = document.getElementById('bank1');
+        const b2 = document.getElementById('bank2');
+        const btn1 = document.getElementById('btnBank1');
+        const btn2 = document.getElementById('btnBank2');
+
+        if (bankNum === 1) {
+            b1.style.display = 'block';
+            b2.style.display = 'none';
+            btn1.style.background = '#1a73e8';
+            btn1.style.color = 'white';
+            btn2.style.background = '#eee';
+            btn2.style.color = '#333';
+        } else {
+            b1.style.display = 'none';
+            b2.style.display = 'block';
+            btn1.style.background = '#eee';
+            btn1.style.color = '#333';
+            btn2.style.background = '#fee500';
+            btn2.style.color = '#3c1e1e';
+        }
+    }
+
+    function calculateFee() {
+        const hInput = document.getElementById('entryH').value;
+        const mInput = document.getElementById('entryM').value;
+
+        if (hInput === "" || mInput === "") {
+            alert("입차 시간을 입력해주세요.");
+            return;
+        }
+
+        const entH = parseInt(hInput);
+        const entM = parseInt(mInput);
+
+        if (entH < 0 || entH > 23 || entM < 0 || entM > 59) {
+            alert("올바른 시간 범위를 입력해주세요.");
+            return;
+        }
+
+        const now = new Date();
+        const currH = now.getHours();
+        const currM = now.getMinutes();
+
+        const selectBox = document.getElementById('baseTimeOption');
+        const baseTimeLimit = parseInt(selectBox.value);
+        const baseFee = parseInt(selectBox.options[selectBox.selectedIndex].getAttribute('data-fee'));
+
+        let totalMinutes = (currH * 60 + currM) - (entH * 60 + entM);
+        if (totalMinutes < 0) totalMinutes += 1440; 
+
+        const unitTime = 10;
+        const unitFee = 1000;
+
+        let finalFee = 0;
+        if (totalMinutes <= baseTimeLimit) {
+            finalFee = baseFee;
+        } else {
+            const extraTime = totalMinutes - baseTimeLimit;
+            finalFee = baseFee + Math.ceil(extraTime / unitTime) * unitFee;
+        }
+
+        const resultDiv = document.getElementById('result');
+        const h = Math.floor(totalMinutes / 60);
+        const m = totalMinutes % 60;
+        
+        document.getElementById('timeText').innerText = `총 주차시간: ${h > 0 ? h + '시간 ' : ''}${m}분`;
+        document.getElementById('feeText').innerText = `${finalFee.toLocaleString()}원`;
+        
+        resultDiv.style.display = 'block';
+        resultDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+    }
+</script>
+
+</body>
+</html>
+
